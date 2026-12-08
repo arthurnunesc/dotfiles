@@ -1,0 +1,13 @@
+#!/bin/sh
+# Portable Context7 MCP launcher for shared dotfiles configs.
+# Loads CONTEXT7_API_KEY from ~/.config/agent-secrets/secrets.env when not
+# already in the environment, then starts @upstash/context7-mcp over stdio.
+set -eu
+PATH="$HOME/.npm-global/bin:$HOME/.local/bin:/opt/homebrew/bin:/usr/local/bin:$PATH"
+export PATH
+
+if [ -z "${CONTEXT7_API_KEY:-}" ] && [ -r "$HOME/.config/agent-secrets/load.sh" ]; then
+  . "$HOME/.config/agent-secrets/load.sh"
+fi
+
+exec npx -y @upstash/context7-mcp

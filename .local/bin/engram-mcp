@@ -1,0 +1,17 @@
+#!/bin/sh
+# Portable Engram MCP launcher for shared dotfiles configs.
+# On macOS with mac-remote-engram installed, routes to the server Engram store
+# over SSH. Everywhere else (including the agent server), runs local engram-t3.
+set -eu
+PATH="$HOME/.local/bin:/opt/homebrew/bin:/usr/local/bin:$PATH"
+export PATH
+
+if [ "$(uname -s)" = "Darwin" ] && [ -x "$HOME/.local/bin/engram-remote-mcp" ]; then
+  exec "$HOME/.local/bin/engram-remote-mcp"
+fi
+
+if [ -x "$HOME/.local/bin/engram-t3" ]; then
+  exec "$HOME/.local/bin/engram-t3" mcp --tools=agent
+fi
+
+exec engram mcp --tools=agent

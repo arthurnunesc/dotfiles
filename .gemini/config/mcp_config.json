@@ -1,0 +1,19 @@
+{
+  "mcpServers": {
+    "engram": {
+      "command": "sh",
+      "args": ["-c", "exec \"$HOME/.local/bin/engram-mcp\""]
+    },
+    "context7": {
+      "command": "sh",
+      "args": ["-c", "exec \"$HOME/.local/bin/context7-mcp\""]
+    },
+    "home-assistant": {
+      "serverUrl": "https://homeassistant.arthurnun.es/api/mcp"
+    },
+    "flyctl": {
+      "command": "sh",
+      "args": ["-c", "PATH=\"/opt/homebrew/bin:$HOME/.fly/bin:$PATH\"; exec fly mcp server"]
+    }
+  }
+}
