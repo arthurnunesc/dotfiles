@@ -3,7 +3,7 @@
   "agents" : {
     "build" : {
       "description" : "Normal primary engineer and orchestrator. Owns dynamic routing, architecture, integration, and final validation.",
-      "model" : "claude-agent/claude-opus-5-5#medium"
+      "model" : "claude-agent/claude-opus-5-6#medium"
     },
     "cheap-worker" : {
       "model" : "claude-agent/claude-haiku-5-5#medium"
@@ -70,11 +70,11 @@
       "description" : "Bounded implementation compatibility agent for existing workflows. Prefer standard-worker for new delegation.",
       "hidden" : true,
       "mode" : "subagent",
-      "model" : "claude-agent/claude-sonnet-5-5#medium"
+      "model" : "claude-agent/claude-sonnet-5-6#medium"
     },
     "plan" : {
       "description" : "Optional analysis primary, selected explicitly by the user. Investigates and plans without implementation.",
-      "model" : "claude-agent/claude-opus-5-5#high",
+      "model" : "claude-agent/claude-opus-5-6#high",
       "permissions" : [
         {
           "action" : "*",
@@ -154,7 +154,7 @@
       ]
     },
     "standard-worker" : {
-      "model" : "claude-agent/claude-sonnet-5-5#medium"
+      "model" : "claude-agent/claude-sonnet-5-6#medium"
     }
   },
   "commands" : {
@@ -206,7 +206,7 @@
       }
     }
   },
-  "model" : "claude-agent/claude-opus-5-5",
+  "model" : "claude-agent/claude-opus-5-6",
   "permission" : {
     "external_directory" : {
       "/tmp/**" : "allow",
@@ -245,9 +245,111 @@
     },
     "claude-agent" : {
       "models" : {
+        "claude-opus-5-6" : {
+          "modelID" : "claude-opus-5-6",
+          "name" : "Opus 5.6",
+          "capabilities" : {
+            "tools" : true,
+            "input" : [
+              "text",
+              "image",
+              "pdf"
+            ],
+            "output" : [
+              "text"
+            ]
+          },
+          "limit" : {
+            "context" : 1000000,
+            "output" : 0
+          },
+          "variants" : [
+            {
+              "id" : "low",
+              "settings" : {
+                "effort" : "low"
+              }
+            },
+            {
+              "id" : "medium",
+              "settings" : {
+                "effort" : "medium"
+              }
+            },
+            {
+              "id" : "high",
+              "settings" : {
+                "effort" : "high"
+              }
+            },
+            {
+              "id" : "xhigh",
+              "settings" : {
+                "effort" : "xhigh"
+              }
+            },
+            {
+              "id" : "max",
+              "settings" : {
+                "effort" : "max"
+              }
+            }
+          ]
+        },
         "claude-opus-5-5" : {
           "modelID" : "claude-opus-5-5",
           "name" : "Opus 5.5",
+          "capabilities" : {
+            "tools" : true,
+            "input" : [
+              "text",
+              "image",
+              "pdf"
+            ],
+            "output" : [
+              "text"
+            ]
+          },
+          "limit" : {
+            "context" : 1000000,
+            "output" : 0
+          },
+          "variants" : [
+            {
+              "id" : "low",
+              "settings" : {
+                "effort" : "low"
+              }
+            },
+            {
+              "id" : "medium",
+              "settings" : {
+                "effort" : "medium"
+              }
+            },
+            {
+              "id" : "high",
+              "settings" : {
+                "effort" : "high"
+              }
+            },
+            {
+              "id" : "xhigh",
+              "settings" : {
+                "effort" : "xhigh"
+              }
+            },
+            {
+              "id" : "max",
+              "settings" : {
+                "effort" : "max"
+              }
+            }
+          ]
+        },
+        "claude-sonnet-5-6" : {
+          "modelID" : "claude-sonnet-5-6",
+          "name" : "Sonnet 5.6",
           "capabilities" : {
             "tools" : true,
             "input" : [
