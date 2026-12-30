@@ -89,6 +89,16 @@
 .agents/skills/.DS_Store
 .agents/skills/brag
 
+# Claude Code only reads ~/.claude/skills, so each shared skill has a symlink there.
+# Only direct children are allowed: the contents of real folders (synced/) stay ignored.
+!.claude/
+!.claude/skills/
+!.claude/skills/*
+.claude/skills/.DS_Store
+.claude/skills/synced
+.claude/skills/brag
+.claude/skills/noqa-testing
+
 # Codex local files we do want to track
 !.codex/
 !.codex/skills/

@@ -33,6 +33,18 @@ git-dotfiles checkout
 
 After checkout, the `git-dotfiles` alias is defined in `.zshenv` and will be available in new shells.
 
+## Agent skills
+
+Shared skills live in `.agents/skills`. Claude Code does not read that folder, so `.claude/skills` has a relative symlink for each one. After adding a skill, create the missing links and commit them:
+
+```bash
+for d in ~/.agents/skills/*/; do
+  n=$(basename "$d")
+  [ -e ~/.claude/skills/"$n" ] || ln -s "../../.agents/skills/$n" ~/.claude/skills/"$n"
+done
+git-dotfiles add ~/.claude/skills
+```
+
 ## Global agent API keys
 
 Store global API keys in `~/.config/agent-secrets/secrets.env`, with directory permissions `700` and file permissions `600`. The private file is never versioned; only the loader and an empty example are tracked. Use the plain `KEY=value` EnvFile format or quoted literal values. Do not use commands, `export`, interpolation, or multiline values.
