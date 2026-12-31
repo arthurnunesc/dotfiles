@@ -4,6 +4,7 @@ window.WL = (() => {
   const els = () => [...document.querySelectorAll('ytd-playlist-video-renderer')];
   const idOf = r => (r.querySelector('#video-title')?.href || '').match(/v=([^&]+)/)?.[1];
   const ids = () => els().map(idOf);
+  const data = e => e.data || e.polymerController?.data;
   const find = id => els().find(r => idOf(r) === id);
   const header = () => +(document.body.innerText.match(/([\d.,]+) v[ií]deos?\b/i)?.[1].replace(/\D/g, '') || 0);
   const S = { log: [], status: 'idle', n: 0 };
@@ -44,50 +45,86 @@ window.WL = (() => {
     S.rows = els().map((r, i) => {
       const a = r.querySelector('ytd-channel-name a'), c = a?.textContent.trim() || '?';
       // A collab ("X and Y") has no channel link: it goes under X.
-      return { p: i + 1, id: idOf(r), t: r.querySelector('#video-title')?.textContent.trim(), k: a?.getAttribute('href') ? c : c.split(/ and | e | y /)[0] };
+      return { p: i + 1, id: idOf(r), sid: data(r)?.setVideoId, t: r.querySelector('#video-title')?.textContent.trim(), k: a?.getAttribute('href') ? c : c.split(/ and | e | y /)[0] };
     });
     for (let i = 0; i < S.rows.length; i += 5)
       await Promise.all(S.rows.slice(i, i + 5).map(async r => { r.d = await date(r.id); }));
     S.status = 'read';
   }
-  // Read-only. Works out the target order and the fewest moves.
+  // Picks the videos that stay put: one run per channel, already oldest to newest, and
+  // no two runs overlapping. Searches for the largest total.
+  function keep(groups) {
+    const ends = new Map();
+    groups.forEach((g, k) => {
+      const q = g.map((r, i) => ({ p: r.p, i })).sort((a, b) => a.p - b.p);
+      q.forEach((s, a) => {
+        const L = [];
+        for (let b = a; b < q.length; b++) {
+          let m = b === a ? [s.i] : null;
+          for (let c = a; c < b; c++) if (L[c] && q[c].i < q[b].i && (!m || L[c].length >= m.length)) m = [...L[c], q[b].i];
+          L[b] = m;
+          if (m) ends.set(q[b].p, [...(ends.get(q[b].p) || []), { k, from: s.p, m }]);
+        }
+      });
+    });
+    const n = groups.flat().length, best = [[{ w: 0, runs: [], used: new Set() }]];
+    for (let p = 1; p <= n; p++) {
+      // Two states differ only by the used channels that still have videos ahead.
+      const ahead = groups.map(g => g.filter(r => r.p > p).length), all = new Map();
+      const add = x => {
+        const key = [...x.used].filter(k => ahead[k]).sort().join();
+        if (!(all.get(key)?.w >= x.w)) all.set(key, x);
+      };
+      best[p - 1].forEach(add);
+      for (const c of ends.get(p) || []) for (const x of best[c.from - 1])
+        if (!x.used.has(c.k)) add({ w: x.w + c.m.length, runs: [...x.runs, c], used: new Set(x.used).add(c.k) });
+      // If there are too many, drop the ones that can keep the fewest videos in the end.
+      const top = x => x.w + ahead.reduce((t, m, k) => t + (x.used.has(k) ? 0 : m), 0);
+      best[p] = [...all.values()].map(x => [top(x), x]).sort((a, b) => b[0] - a[0] || b[1].w - a[1].w).slice(0, 400).map(x => x[1]);
+    }
+    return best[n][0].runs;
+  }
+  // Read-only. Works out the target order and the fewest moves: [id, id to place it after].
   function plan() {
     const v = r => r.d ? +new Date(r.d) : Infinity, g = new Map();
     const cmp = (a, b) => v(a) === v(b) ? a.p - b.p : v(a) - v(b);
     S.rows.forEach(r => g.set(r.k, [...(g.get(r.k) || []), r]));
-    const B = [...g.values()]; B.forEach(b => b.sort(cmp)); B.sort((a, b) => cmp(a[0], b[0]));
+    const G = [...g.values()]; G.forEach(b => b.sort(cmp));
+    const runs = keep(G), stay = new Set(runs.flatMap(c => c.m.map(i => G[c.k][i].id)));
+    // Channels keep their current place. One with nothing in place goes last.
+    const B = [...runs.map(c => G[c.k]), ...G.filter((_, k) => !runs.some(c => c.k === k))];
     const T = B.flat(); S.target = T.map(r => r.id);
     localStorage.setItem('wl_target_tmp', JSON.stringify(S.target));
-    let best = [0, 0];
-    for (let i = 0; i < T.length;) { let j = i + 1; while (j < T.length && T[j].p > T[j - 1].p) j++; if (j - i > best[1] - best[0]) best = [i, j]; i = j; }
-    S.moves = [...S.target.slice(0, best[0]).reverse().map(id => [id, 'top']), ...S.target.slice(best[1]).map(id => [id, 'bottom'])];
+    S.moves = T.map((r, i) => [r.id, T[i - 1]?.id ?? null]).filter(([id]) => !stay.has(id));
     return { videos: T.length, header: header(), channels: B.length, moves: S.moves.length, noDate: S.rows.filter(r => !r.d).map(r => r.p + ' ' + r.t),
+      moving: S.moves.map(([id]) => { const r = S.rows.find(x => x.id === id); return `${r.p} ${r.k}: ${r.t}`.slice(0, 120); }),
       blocks: B.map(b => `${b[0].k} (${b.length}): ${b.map(r => (r.d || '?').slice(0, 10)).join(', ')}`.slice(0, 900)) };
   }
   // Current order, in chunks small enough for the tool's output limits.
   const backup = () => { const o = []; for (let i = 0; i < S.rows.length; i += 50) o.push(S.rows.slice(i, i + 50).map(r => r.id).join(' ')); return o; };
 
-  async function move(id, w) {
-    const there = () => ids().at(w === 'top' ? 0 : -1) === id;
+  // Places a video right after another one (after = null: at the top). "Move to top" sends
+  // "move after nothing": naming a video in that request makes it land after that video.
+  async function move(id, after) {
+    const sid = x => S.rows.find(r => r.id === x)?.sid;
+    const there = () => { const c = ids(), i = c.indexOf(id); return i >= 0 && (after ? c[i - 1] === after : i === 0); };
+    if (!sid(id) || (after && !sid(after))) return 'noid';
     for (let a = 0; a < 3; a++) {
-      if ((w === 'bottom' || !find(id)) && !await full()) return 'notfull';
+      if ((!find(id) || (after && !find(after))) && !await full()) return 'notfull';
       if (there()) return 'ok';
       const r = find(id); if (!r) return 'notfound';
-      const sig = ids().slice(0, 100).join();
       r.scrollIntoView({ block: 'center' }); await sl(400);
       r.querySelector('#menu button').click(); await sl(700);
-      const it = [...document.querySelectorAll('ytd-menu-popup-renderer ytd-menu-service-item-renderer, ytd-menu-popup-renderer yt-list-item-view-model')]
-        .find(e => e.innerText.trim() === 'Move to ' + w && e.offsetParent);
+      const act = e => data(e)?.serviceEndpoint?.playlistEditEndpoint?.actions?.[0];
+      const it = [...document.querySelectorAll('ytd-menu-popup-renderer ytd-menu-service-item-renderer')]
+        .find(e => e.offsetParent && act(e)?.action === 'ACTION_MOVE_VIDEO_AFTER' && act(e).setVideoId === sid(id));
       if (!it) { document.body.click(); await sl(800); continue; }
+      if (after) act(it).movedSetVideoIdPredecessor = sid(after); else delete act(it).movedSetVideoIdPredecessor;
       it.click();
       for (let k = 0; k < 40; k++) {
         await sl(250);
-        if (w === 'top') { if (there()) { await sl(600); return 'ok'; } continue; }
-        const c = ids();
-        if (c.length < S.n || c.at(-1) === id || c.slice(0, 100).join() !== sig) {
-          await sl(500); if (!await full()) return 'notfull';
-          if (there()) return 'ok';
-        }
+        if (there()) { await sl(600); return 'ok'; }
+        if ((!find(id) || (after && !find(after))) && !await full()) return 'notfull';
       }
     }
     return 'fail';
@@ -95,9 +132,9 @@ window.WL = (() => {
   // Changes the playlist order. Stops at the first move that does not land.
   async function run(a = 0, b = S.moves.length) {
     S.status = 'moving';
-    for (const [id, w] of S.moves.slice(a, b)) {
-      const x = await move(id, w);
-      if (x !== 'ok') { S.status = `stopped: ${x} ${id} ${w}`; return S.status; }
+    for (const [id, after] of S.moves.slice(a, b)) {
+      const x = await move(id, after);
+      if (x !== 'ok') { S.status = `stopped: ${x} ${id} after ${after}`; return S.status; }
       S.log.push(id);
     }
     return (S.status = 'done');
